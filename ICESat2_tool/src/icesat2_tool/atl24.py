@@ -48,15 +48,27 @@ INDEP = ['f_missing', 'f_class', 'f_atl24', 'f_depth', 'f_land', 'f_shore', 'f_s
 FLAGS = INDEP + ['f_xtrack']
 
 
-def normalise(g):
-    rep = dict(columns=list(map(str, g.columns)), missing_required=[], missing_qc=[], aliases_used={})
+def normalise(g, derive=True, min_conf=0.6):
+    """Rename aliases, make numeric and, if derive, rebuild absent ATL24 flags from their NSIDC definitions:
+    low_confidence_flag = seabed photon (class 40) with confidence < 0.6; invalid_kd = no valid Kd (VIIRS) value.
+    sensor_depth_exceeded cannot be rebuilt: it stays in missing_qc."""
+    rep = dict(columns=list(map(str, g.columns)), missing_required=[], missing_qc=[], aliases_used={}, derived={})
     for canon, al in QC_ALIASES.items():
         hit = next((a for a in al if a in g.columns), None)
         if hit is None: rep['missing_qc'].append(canon)
         elif hit != canon: g = g.rename(columns={hit: canon}); rep['aliases_used'][hit] = canon
     rep['missing_required'] = [k for k in REQUIRED if k not in g.columns]
-    for k in REQUIRED + list(QC_ALIASES):
+    for k in REQUIRED + list(QC_ALIASES) + ['kd']:
         if k in g: g[k] = pd.to_numeric(g[k], errors='coerce')
+    if derive and 'low_confidence_flag' in rep['missing_qc'] and {'class_ph', 'confidence'} <= set(g.columns):
+        ok = g['class_ph'].notna() & g['confidence'].notna()
+        g['low_confidence_flag'] = ((g['class_ph'] == 40) & (g['confidence'] < min_conf)).astype(float).where(ok)
+        rep['derived']['low_confidence_flag'] = f'class_ph == 40 and confidence < {min_conf}'
+    if derive and 'invalid_kd' in rep['missing_qc'] and 'kd' in g.columns:
+        kd = g['kd']
+        g['invalid_kd'] = (~(np.isfinite(kd) & (kd > 0) & (kd < 1e3))).astype(float)
+        rep['derived']['invalid_kd'] = 'kd missing, <= 0 or a fill value'
+    rep['missing_qc'] = [k for k in rep['missing_qc'] if k not in rep['derived']]
     return g, rep
 
 
@@ -141,16 +153,18 @@ def run(ctx, options=None):
     lock_path = c['HOLDOUT_LOCK'] or ctx.path(f'{ctx.name}_ICESat2_holdout_lock.json')
     out = dict(sliderule=sliderule_versions(), period=[c['T0'], t1])
     print('1. Downloading ATL24 (SlideRule, full schema) ...')
-    # Since SlideRule 5.8 the per-photon ATL24 flags are not in the full schema by default: request them explicitly.
-    a, cov = sliderule_years(ctx, 'atl24x', {'atl24': {'compact': False,
-                             'anc_fields': ['low_confidence_flag', 'invalid_kd', 'sensor_depth_exceeded']}},
-                             c['T0'], t1, c['SR_RETRIES'])
+    # SlideRule 5.8 / ATL24 release 003: the per-photon flags are not in the full schema, and asking for them with
+    # anc_fields makes the server drop whole granules ("invalid dataframe"). Missing flags are rebuilt in normalise().
+    a, cov = sliderule_years(ctx, 'atl24x', {'atl24': {'compact': False}}, c['T0'], t1, c['SR_RETRIES'])
     cov.to_csv(ctx.path(f'{ctx.name}_ATL24_download_coverage.csv'), index=False)
     failed = cov.loc[cov.status == 'failed', 'year'].tolist()
     if failed: print(f'  WARNING: years without data because the request failed: {failed} (run again later: the other years are cached)')
     if a is None or a.empty:
         raise RuntimeError('No ATL24 data returned for the AOI (see the coverage table)')
-    a, schema = normalise(a); out['schema'] = schema
+    a, schema = normalise(a, derive=c['ON_MISSING_QC_FIELD'] == 'derive', min_conf=c['MIN_CONFIDENCE']); out['schema'] = schema
+    if schema['derived']: print(f"  ATL24 flags rebuilt from other fields: {schema['derived']}")
+    if schema['missing_qc'] and c['ON_MISSING_QC_FIELD'] == 'derive':
+        print(f"  ATL24 flags not available and not applied: {schema['missing_qc']} (depth, spike and cross-track rules still apply)")
     if schema['missing_required']:
         raise RuntimeError(f"ATL24 response lacks required fields {schema['missing_required']}; got {schema['columns']}")
     if schema['missing_qc'] and c['ON_MISSING_QC_FIELD'] == 'fail':
@@ -172,7 +186,7 @@ def run(ctx, options=None):
     num = lambda k: a[k].values.astype(float) if k in a else np.full(len(a), np.nan)
     req = ['ortho_h', 'surface_h', 'class_ph', 'confidence'] + [k for k in QC_ALIASES if k in a]
     fin = np.column_stack([np.isfinite(num(k)) for k in req])
-    F['f_missing'] = ~fin.all(axis=1) | bool(schema['missing_qc']); EVAL['f_missing'] = len(a)
+    F['f_missing'] = ~fin.all(axis=1) | (bool(schema['missing_qc']) and c['ON_MISSING_QC_FIELD'] == 'quarantine'); EVAL['f_missing'] = len(a)
     cls, conf = num('class_ph'), num('confidence')
     ok = np.isfinite(cls) & np.isfinite(conf)
     F['f_class'] = ok & ((cls != 40) | (conf < c['MIN_CONFIDENCE'])); EVAL['f_class'] = int(ok.sum())
@@ -337,7 +351,7 @@ def readme(ctx, c, t1, out, report, failed):
 | `figures/{ctx.name}_Fig_ATL24_QC_split.png/.pdf` | map, flags, depth distributions |
 
 ## Data ({c['T0']} – {t1})
-SlideRule {json.dumps(out['sliderule'])}; ATL24 via `atl24x`, `compact: False`, flags via `anc_fields`. Missing QC fields: {out['schema']['missing_qc'] or 'none'}.
+SlideRule {json.dumps(out['sliderule'])}; ATL24 via `atl24x`, `compact: False`. Flags rebuilt: {out['schema'].get('derived') or 'none'}. Flags not available (not applied): {out['schema']['missing_qc'] or 'none'}.
 Years that failed after {c['SR_RETRIES']} attempts: {failed or 'none'}.
 
 ## Quality control

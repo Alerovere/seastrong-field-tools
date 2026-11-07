@@ -12,7 +12,7 @@ DEFAULTS = {
         T0='2018-10-13',              # first day (ICESat-2 science data start 2018-10-13)
         T1=None,                      # last day (None = today)
         SR_RETRIES=3,                 # attempts per year if SlideRule fails
-        ON_MISSING_QC_FIELD='fail',   # 'fail' or 'quarantine' (keep, but flag every photon) if ATL24 QC fields are absent
+        ON_MISSING_QC_FIELD='derive', # absent ATL24 flags: 'derive' (rebuild low_confidence / invalid_kd, skip the rest), 'fail' or 'quarantine' (flag every photon)
         MIN_CONFIDENCE=0.6,           # ATL24 seabed confidence below this -> f_class
         MAX_SIGMA_TVU=1.0,            # total vertical uncertainty (m) above this -> f_atl24
         DEPTH_MIN=0.3,                # depth (m) below this -> f_depth (surface / foam confusion)

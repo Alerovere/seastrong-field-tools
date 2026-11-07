@@ -1,3 +1,4 @@
+import os
 """Fake SlideRule (and Colab) for offline tests. Import BEFORE icesat2_tool. Synthetic AOI: 20 x 20 km box in
 UTM 16N, land strip on the west edge, depth increasing eastwards."""
 import sys, types, os, shutil, time, json
@@ -37,6 +38,8 @@ def run(api, parms):
                            'class_ph': np.where(rng.random(n) < 0.03, 41, 40), 'confidence': rng.uniform(0.4, 1, n), 'x_atc': e,
                            'low_confidence_flag': 0, 'invalid_kd': 0, 'sensor_depth_exceeded': (d > 33).astype(int), 'sigma_tvu': 0.3})
         df.loc[rng.random(n) < 0.002, 'confidence'] = np.nan
+        if os.environ.get('MOCK_SR58'):   # SlideRule 5.8 / ATL24 release 003: no per-photon flags, kd instead
+            df = df.drop(columns=['low_confidence_flag', 'invalid_kd', 'sensor_depth_exceeded']); df['kd'] = np.where(rng.random(n) < 0.05, np.nan, 0.08)
         recs.append(df)
     df = pd.concat(recs, ignore_index=True)
     g = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df.e, df.n), crs='EPSG:32616').to_crs('EPSG:4326').drop(columns=['e', 'n'])
