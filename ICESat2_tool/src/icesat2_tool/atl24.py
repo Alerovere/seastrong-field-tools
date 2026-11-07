@@ -141,7 +141,10 @@ def run(ctx, options=None):
     lock_path = c['HOLDOUT_LOCK'] or ctx.path(f'{ctx.name}_ICESat2_holdout_lock.json')
     out = dict(sliderule=sliderule_versions(), period=[c['T0'], t1])
     print('1. Downloading ATL24 (SlideRule, full schema) ...')
-    a, cov = sliderule_years(ctx, 'atl24x', {'atl24': {'compact': False}}, c['T0'], t1, c['SR_RETRIES'])
+    # Since SlideRule 5.8 the per-photon ATL24 flags are not in the full schema by default: request them explicitly.
+    a, cov = sliderule_years(ctx, 'atl24x', {'atl24': {'compact': False,
+                             'anc_fields': ['low_confidence_flag', 'invalid_kd', 'sensor_depth_exceeded']}},
+                             c['T0'], t1, c['SR_RETRIES'])
     cov.to_csv(ctx.path(f'{ctx.name}_ATL24_download_coverage.csv'), index=False)
     failed = cov.loc[cov.status == 'failed', 'year'].tolist()
     if failed: print(f'  WARNING: years without data because the request failed: {failed} (run again later: the other years are cached)')
@@ -334,7 +337,7 @@ def readme(ctx, c, t1, out, report, failed):
 | `figures/{ctx.name}_Fig_ATL24_QC_split.png/.pdf` | map, flags, depth distributions |
 
 ## Data ({c['T0']} – {t1})
-SlideRule {json.dumps(out['sliderule'])}; ATL24 via `atl24x`, `compact: False`. Missing QC fields: {out['schema']['missing_qc'] or 'none'}.
+SlideRule {json.dumps(out['sliderule'])}; ATL24 via `atl24x`, `compact: False`, flags via `anc_fields`. Missing QC fields: {out['schema']['missing_qc'] or 'none'}.
 Years that failed after {c['SR_RETRIES']} attempts: {failed or 'none'}.
 
 ## Quality control
