@@ -4,7 +4,7 @@ ICESat-2 lidar for coastal mapping, downloaded with [SlideRule](https://sliderul
 with transparent rules. Runs in Google Colab from a folder in your Google Drive. No Earth Engine.
 
 - **ATL24 bathymetry**: seabed photons with one flag column per quality rule, and **training / validation** files
-  split by whole satellite tracks chosen once and **locked**, ready for the Bathymetrix-AI QGIS plugin
+  split by 2 km squares spread over the area (1 in 9 for validation), chosen once and **locked**, ready for the Bathymetrix-AI QGIS plugin
   (depth field `ortho_h`, m relative to EGM2008, negative below).
 - **ATL08 / PhoREAL**: ground elevation and canopy height per 100 m segment (e.g. inside mangrove polygons), with a
   verified ellipsoid → EGM2008 conversion and optional comparison with your DEMs.
@@ -38,9 +38,10 @@ All options, with defaults and comments, are in the notebook (defaults in `src/i
 ## Outputs (`outputs/<NAME>/`)
 
 - `<NAME>_ATL24_all_with_QC_flags.gpkg`: every photon with `f_missing`, `f_class`, `f_atl24`, `f_depth`, `f_land`,
-  `f_shore`, `f_spike`, `f_xtrack`, `qc_indep_ok`, `qc_ok`, `set`;
+  `f_shore`, `f_spike`, `f_segment`, `f_xtrack`, `qc_indep_ok`, `qc_ok`, `set`;
 - `<NAME>_ATL24_train.gpkg`, `<NAME>_ATL24_valid.gpkg`: clean photons for Bathymetrix-AI;
-- `<NAME>_ICESat2_holdout_lock.json`: the locked validation rule (keep it; delete it only to start a new hold-out);
+- `<NAME>_ATL24_train_segments.gpkg`, `<NAME>_ATL24_valid_segments.gpkg`: one median depth per clean 20 m piece of track;
+- `<NAME>_ICESat2_holdout_blocks_lock.json`: the locked validation squares (keep it; delete it only to start a new hold-out);
 - `<NAME>_ATL08_ground_canopy.gpkg`; coverage tables; `figures/`; `README_<NAME>_ATL24.md`, `README_<NAME>_ATL08.md`.
 
 ## Not included

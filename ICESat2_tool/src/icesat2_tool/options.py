@@ -13,7 +13,7 @@ DEFAULTS = {
         T1=None,                      # last day (None = today)
         SR_RETRIES=3,                 # attempts per year if SlideRule fails
         ON_MISSING_QC_FIELD='derive', # absent ATL24 flags: 'derive' (rebuild low_confidence / invalid_kd, skip the rest), 'fail' or 'quarantine' (flag every photon)
-        MIN_CONFIDENCE=0.6,           # ATL24 seabed confidence below this -> f_class
+        MIN_CONFIDENCE=0.8,           # ATL24 seabed confidence below this -> f_class (0.9+: least noise; 0.6: ATL24's own limit)
         MAX_SIGMA_TVU=1.0,            # total vertical uncertainty (m) above this -> f_atl24
         DEPTH_MIN=0.3,                # depth (m) below this -> f_depth (surface / foam confusion)
         DEPTH_MAX=40.0,               # depth (m) above this -> f_depth (beyond any plausible lidar return here)
@@ -21,11 +21,25 @@ DEFAULTS = {
         SHORE_BUFFER=20.0,            # photons closer than this (m) to land -> f_shore
         SPIKE_WINDOW=15,              # photons in the along-track running median
         SPIKE_MIN=0.5,                # m; spike if > max(SPIKE_MIN, 3 x running MAD) from the running median
-        VALID_SHARE=0.25,             # target share of photons on validation tracks
-        MIN_RGT_TOTAL=4,              # fewer reference ground tracks than this -> no split
-        MIN_RGT_VALID=1,              # validation tracks needed at least
-        MIN_PHOTONS_SIDE=50,          # photons needed on each side of the split
-        HOLDOUT_LOCK=None,            # lock file of the validation tracks (None = <outputs>/<NAME>/<NAME>_ICESat2_holdout_lock.json)
+        SEG_LEN=20.0,                 # m; along-track segments (about 2 Sentinel-2 pixels)
+        SEG_MIN_PHOTONS=3,            # photons a segment needs
+        SEG_MAX_MAD=0.25,             # m; robust spread (1.4826 x MAD) of a segment above max(SEG_MAX_MAD, SEG_MAX_MAD_REL x depth) -> f_segment
+        SEG_MAX_MAD_REL=0.05,         # lidar depth errors grow with depth
+        SEG_NEIGHBOURS=5,             # segments in the along-track neighbour median
+        SEG_NB_MIN=0.3,               # m; segment median further than max(SEG_NB_MIN, SEG_NB_REL x depth) from its neighbours -> f_segment
+        SEG_NB_REL=0.10,
+        SEG_PHOTON_TOL=0.5,           # m; photon further than max(SEG_PHOTON_TOL, SEG_PHOTON_TOL_REL x depth) from its segment median -> f_segment
+        SEG_PHOTON_TOL_REL=0.10,
+        SPLIT='blocks',               # validation: 'blocks' (squares spread over the area) or 'tracks' (whole RGTs, needs many tracks)
+        BLOCK_SIZE=2000.0,            # m; side of the squares
+        BLOCK_GROUP=3,                # one validation square in every BLOCK_GROUP x BLOCK_GROUP squares (3 -> ~11 %, 2 -> ~25 %); all other squares are training
+        BLOCK_GAP=100.0,              # m; training data closer than this to a validation square are left out
+        SPLIT_TRIES=20,               # seeds tried once (share near VALID_SHARE, similar depths); the best is locked
+        VALID_SHARE=0.11,             # target share of validation (blocks: about 1 / BLOCK_GROUP^2)
+        MIN_RGT_TOTAL=4,              # SPLIT='tracks': fewer reference ground tracks than this -> no split
+        MIN_RGT_VALID=1,              # SPLIT='tracks': validation tracks needed at least
+        MIN_PHOTONS_SIDE=50,          # photons (tracks) or segments (blocks) needed on each side of the split
+        HOLDOUT_LOCK=None,            # lock file (None = <outputs>/<NAME>/<NAME>_ICESat2_holdout_blocks_lock.json, or ..._holdout_lock.json for tracks)
         XT_RADIUS=30.0,               # m; training passes within this distance are compared
         XT_MIN=1.0,                   # m; flag if deviation > max(XT_MIN, XT_REL x reference depth)
         XT_REL=0.20,

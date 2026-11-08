@@ -6,7 +6,7 @@ The **ICESat-2 tool** (`ICESat2_tool/`, Python package `icesat2_tool`) downloads
 [SlideRule](https://slideruleearth.io) (no account needed) and prepares:
 
 - **ATL24 bathymetry**: seabed photons with one flag column per quality rule, and **training** and **validation**
-  files split by whole satellite tracks that are chosen once and **locked**, ready for the
+  files split by 2 km squares spread over the whole area, chosen once and **locked**, ready for the
   [Bathymetrix-AI](https://github.com/Nasef2017/Bathymetrix-AI) QGIS plugin (see [Satellite-derived bathymetry workflow](sdb_workflow.md));
 - **ATL08 / PhoREAL** ground elevation and canopy height per 100 m segment, e.g. over mangroves, converted to
   EGM2008 heights with a verified geoid transformation.
@@ -42,32 +42,40 @@ OpenStreetMap land polygons) makes the cleaning much more reliable.
 
 ## ATL24: how the photons are cleaned
 
-The order keeps validation honest: validation tracks are fixed **before** any rule that compares tracks.
+The order keeps validation honest: the validation squares are fixed **before** any rule that compares tracks.
 
 | Flag | Rejects a photon when |
 | --- | --- |
 | `f_missing` | a required value is missing or not finite |
-| `f_class` | not classified as seabed (40), or confidence < `MIN_CONFIDENCE` |
+| `f_class` | not classified as seabed (40), or confidence < `MIN_CONFIDENCE` (default 0.8: low-confidence photons are the main source of noise) |
 | `f_atl24` | ATL24 marks it unreliable (low confidence, invalid Kd, deeper than clarity allows) or vertical uncertainty > `MAX_SIGMA_TVU` |
 | `f_depth` | depth < `DEPTH_MIN` or > `DEPTH_MAX` |
 | `f_land`, `f_shore` | on land, or closer than `SHORE_BUFFER` to it (only with `SHORELINE_FILE`) |
 | `f_spike` | jumps from its neighbours along the track |
-| `f_xtrack` | disagrees with ≥ `XT_MIN_PASSES` other **training** passes nearby (information only on validation tracks) |
+| `f_segment` | its 20 m piece of track (`SEG_LEN`) has fewer than 3 photons, their spread is above max(0.25 m, 5 % of the depth), or the piece disagrees with its neighbours along the track; or the photon is far from its piece's median |
+| `f_xtrack` | disagrees with ≥ `XT_MIN_PASSES` other **training** passes nearby (information only on validation data) |
 
-**Validation tracks.** Whole reference ground tracks go to validation by a rule `rgt % m == k`, chosen once to give
-about `VALID_SHARE` of the photons with a similar depth distribution, and saved in
-`<NAME>_ICESat2_holdout_lock.json`. Later runs re-use it and assign new tracks by the same rule, so a track never
-moves from validation to training. If no split is possible (too few tracks), no training / validation files are
-written.
+**Training and validation squares** (`SPLIT='blocks'`, default). The area is divided into 2 km squares
+(`BLOCK_SIZE`). In every group of 3 × 3 squares (`BLOCK_GROUP`) one square is **validation** and the other eight
+are **training**, so about 11 % of the data validate and validation is spread over the whole area and every
+satellite track. Training data within 100 m (`BLOCK_GAP`) of a validation square are left out, so the same patch of
+seabed is never in both sets. Each 20 m piece of track goes entirely to one set. The layout is chosen once (share
+close to `VALID_SHARE`, similar depths in both sets) and saved in `<NAME>_ICESat2_holdout_blocks_lock.json`; later
+runs re-use it. Delete the lock only to start a new hold-out on purpose. `BLOCK_GROUP=2` gives about 25 %
+validation.
+
+Splitting by whole satellite tracks (`SPLIT='tracks'`, the earlier method) needs many tracks over the area. In
+southern Belize only four tracks cross the AOI, so one track ended up as validation, on one side of the area.
 
 ## Outputs
 
 | File (`outputs/<NAME>/`) | Use |
 | --- | --- |
-| `<NAME>_ATL24_train.gpkg` | Bathymetrix-AI Phase 2 training; depth field **`ortho_h`** (m, EGM2008, negative below) |
+| `<NAME>_ATL24_train.gpkg` | Bathymetrix-AI Phase 2 training (clean photons); depth field **`ortho_h`** (m, EGM2008, negative below) |
 | `<NAME>_ATL24_valid.gpkg` | Bathymetrix-AI Phase 5 validation (never in the Phase 4 residual correction) |
+| `<NAME>_ATL24_train_segments.gpkg`, `<NAME>_ATL24_valid_segments.gpkg` | the same data as one median depth per clean 20 m piece (`n_photons`, `depth_mad`): less noise, no clusters of near-duplicate points |
 | `<NAME>_ATL24_all_with_QC_flags.gpkg` | every photon with its flags, to inspect in QGIS |
-| `<NAME>_ICESat2_holdout_lock.json` | the locked validation rule (keep it with the project) |
+| `<NAME>_ICESat2_holdout_blocks_lock.json` | the locked validation squares (keep it with the project) |
 | `<NAME>_ATL08_ground_canopy.gpkg` | ground (`ground_h_egm08`), canopy heights, QC |
 | coverage CSVs, `figures/`, `README_<NAME>_*.md` | what was downloaded, QC summary, method |
 

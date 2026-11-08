@@ -8,7 +8,7 @@ Typical use (Colab)::
     it.atl24.run(ctx, ATL24)
     it.atl08.run(ctx, ATL08)
 """
-__version__ = '0.1.0'
+__version__ = '0.2.0'
 
 from .core import setup
 from .options import DEFAULTS
