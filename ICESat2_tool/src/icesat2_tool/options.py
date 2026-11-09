@@ -13,7 +13,7 @@ DEFAULTS = {
         T1=None,                      # last day (None = today)
         SR_RETRIES=3,                 # attempts per year if SlideRule fails
         ON_MISSING_QC_FIELD='derive', # absent ATL24 flags: 'derive' (rebuild low_confidence / invalid_kd, skip the rest), 'fail' or 'quarantine' (flag every photon)
-        MIN_CONFIDENCE=0.8,           # ATL24 seabed confidence below this -> f_class (0.9+: least noise; 0.6: ATL24's own limit)
+        MIN_CONFIDENCE=0.6,           # ATL24 seabed confidence below this -> f_class (0.6 = ATL24's own limit; 0.8 = fewer, cleaner photons)
         MAX_SIGMA_TVU=1.0,            # total vertical uncertainty (m) above this -> f_atl24
         DEPTH_MIN=0.3,                # depth (m) below this -> f_depth (surface / foam confusion)
         DEPTH_MAX=40.0,               # depth (m) above this -> f_depth (beyond any plausible lidar return here)
@@ -21,6 +21,7 @@ DEFAULTS = {
         SHORE_BUFFER=20.0,            # photons closer than this (m) to land -> f_shore
         SPIKE_WINDOW=15,              # photons in the along-track running median
         SPIKE_MIN=0.5,                # m; spike if > max(SPIKE_MIN, 3 x running MAD) from the running median
+        SEG_CHECK='outliers',         # 20 m piece check: 'outliers' (drop photons far from their piece median), 'strict' (also drop sparse / spread / inconsistent pieces), 'off'
         SEG_LEN=20.0,                 # m; along-track segments (about 2 Sentinel-2 pixels)
         SEG_MIN_PHOTONS=3,            # photons a segment needs
         SEG_MAX_MAD=0.25,             # m; robust spread (1.4826 x MAD) of a segment above max(SEG_MAX_MAD, SEG_MAX_MAD_REL x depth) -> f_segment

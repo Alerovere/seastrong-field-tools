@@ -9,9 +9,9 @@ validation errors look better than they are. So:
    required fields are checked and missing or non-finite values are flagged, never passed;
 2. **independent QC**, using no information from other tracks: ATL24 class / confidence and product flags, depth
    bounds, land and distance to the shore (only with SHORELINE_FILE), along-track spikes;
-   then **20 m segments** along each track (`f_segment`): a segment is kept only if it has >= SEG_MIN_PHOTONS
-   photons that agree (robust spread <= SEG_MAX_MAD) and its median agrees with its neighbours along the track;
-   photons far from their segment median are dropped too;
+   then **20 m segments** along each track (`f_segment`, SEG_CHECK): 'outliers' (default) drops photons far from the
+   median of their segment; 'strict' also drops whole segments that are sparse, spread out or disagree with their
+   neighbours (much cleaner, but about half the photons and most of the deep ones are lost);
 3. **reserve validation** (`SPLIT`):
    - `'blocks'` (default): the area is divided into BLOCK_SIZE squares; in every BLOCK_GROUP x BLOCK_GROUP group
      one square (fixed by a seed) is validation and all the others are training, so validation is spread over the
@@ -33,7 +33,7 @@ validation errors look better than they are. So:
 | `f_depth` | depth < DEPTH_MIN or > DEPTH_MAX |
 | `f_land` / `f_shore` | on land, or closer than SHORE_BUFFER to it (only with SHORELINE_FILE) |
 | `f_spike` | > max(SPIKE_MIN, 3 x running MAD) from the along-track running median |
-| `f_segment` | its SEG_LEN segment has < SEG_MIN_PHOTONS photons, spread > max(SEG_MAX_MAD, SEG_MAX_MAD_REL x depth) or disagrees with its neighbours, or the photon is > max(SEG_PHOTON_TOL, SEG_PHOTON_TOL_REL x depth) from the segment median |
+| `f_segment` | 'outliers': the photon is > max(SEG_PHOTON_TOL, SEG_PHOTON_TOL_REL x depth) from the median of its SEG_LEN segment (segments with >= SEG_MIN_PHOTONS); 'strict': also its segment has < SEG_MIN_PHOTONS photons, spread > max(SEG_MAX_MAD, SEG_MAX_MAD_REL x depth) or disagrees with its neighbours |
 | `f_xtrack` | > max(XT_MIN, XT_REL x depth) from the median of >= XT_MIN_PASSES other training passes within XT_RADIUS |
 
 **Depth and datum.** `ortho_h` is the seabed elevation relative to EGM2008 (negative below the geoid): the
@@ -156,7 +156,16 @@ def segment_qc(a, base, c):
     tol = np.maximum(c['SEG_NB_MIN'], c['SEG_NB_REL'] * S['med'])
     S['ok'] &= (S['med'] - S['nb']).abs() <= tol           # also drops isolated segments (no neighbours to agree with)
     med = a['seg_id'].map(S['med']); ok = a['seg_id'].map(S['ok']).fillna(False).astype(bool)
-    f = base & (~ok | ((a['depth'] - med).abs() > np.maximum(c['SEG_PHOTON_TOL'], c['SEG_PHOTON_TOL_REL'] * med)))
+    far = (a['depth'] - med).abs() > np.maximum(c['SEG_PHOTON_TOL'], c['SEG_PHOTON_TOL_REL'] * med)
+    if c['SEG_CHECK'] == 'strict':          # whole pieces must be dense, tight and agree with their neighbours
+        f = base & (~ok | far)
+    elif c['SEG_CHECK'] == 'outliers':      # only photons far from the median of a piece with enough photons
+        n = a['seg_id'].map(S['n']).fillna(0)
+        f = base & (n >= c['SEG_MIN_PHOTONS']) & far
+    elif c['SEG_CHECK'] == 'off':
+        f = pd.Series(False, index=a.index)
+    else:
+        raise ValueError("ATL24['SEG_CHECK'] must be 'strict', 'outliers' or 'off'")
     return f.values, S
 
 
@@ -527,7 +536,7 @@ Years that failed after {c['SR_RETRIES']} attempts: {failed or 'none'}.
 ## Quality control
 f_missing; f_class (class_ph ≠ 40 or confidence < {c['MIN_CONFIDENCE']}); f_atl24 (low_confidence_flag / invalid_kd / sensor_depth_exceeded, or sigma_tvu > {c['MAX_SIGMA_TVU']} m);
 f_depth (< {c['DEPTH_MIN']} or > {c['DEPTH_MAX']} m); f_land / f_shore (< {c['SHORE_BUFFER']} m; {out['shoreline']}); f_spike (> max({c['SPIKE_MIN']} m, 3·MAD), {c['SPIKE_WINDOW']}-point running median);
-f_segment ({c['SEG_LEN']:g} m segment with < {c['SEG_MIN_PHOTONS']} photons, robust spread > max({c['SEG_MAX_MAD']} m, {c['SEG_MAX_MAD_REL']:.0%} of depth), or > max({c['SEG_NB_MIN']} m, {c['SEG_NB_REL']:.0%}) from the median of {c['SEG_NEIGHBOURS']} neighbouring segments; photon > max({c['SEG_PHOTON_TOL']} m, {c['SEG_PHOTON_TOL_REL']:.0%} of depth) from its segment median);
+f_segment (mode '{c['SEG_CHECK']}'; {c['SEG_LEN']:g} m segment with < {c['SEG_MIN_PHOTONS']} photons, robust spread > max({c['SEG_MAX_MAD']} m, {c['SEG_MAX_MAD_REL']:.0%} of depth), or > max({c['SEG_NB_MIN']} m, {c['SEG_NB_REL']:.0%}) from the median of {c['SEG_NEIGHBOURS']} neighbouring segments; photon > max({c['SEG_PHOTON_TOL']} m, {c['SEG_PHOTON_TOL_REL']:.0%} of depth) from its segment median);
 f_xtrack (> max({c['XT_MIN']} m, {c['XT_REL']:.0%}) from the median of ≥ {c['XT_MIN_PASSES']} other training passes within {c['XT_RADIUS']} m; {'applied to validation too' if c['XT_APPLY_TO_VALID'] else 'information only on validation tracks'}).
 Evaluated / flagged: `{json.dumps(qs)}`
 

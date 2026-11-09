@@ -47,12 +47,12 @@ The order keeps validation honest: the validation squares are fixed **before** a
 | Flag | Rejects a photon when |
 | --- | --- |
 | `f_missing` | a required value is missing or not finite |
-| `f_class` | not classified as seabed (40), or confidence < `MIN_CONFIDENCE` (default 0.8: low-confidence photons are the main source of noise) |
+| `f_class` | not classified as seabed (40), or confidence < `MIN_CONFIDENCE` (default 0.6, ATL24's own limit; 0.8 gives fewer, cleaner photons) |
 | `f_atl24` | ATL24 marks it unreliable (low confidence, invalid Kd, deeper than clarity allows) or vertical uncertainty > `MAX_SIGMA_TVU` |
 | `f_depth` | depth < `DEPTH_MIN` or > `DEPTH_MAX` |
 | `f_land`, `f_shore` | on land, or closer than `SHORE_BUFFER` to it (only with `SHORELINE_FILE`) |
 | `f_spike` | jumps from its neighbours along the track |
-| `f_segment` | its 20 m piece of track (`SEG_LEN`) has fewer than 3 photons, their spread is above max(0.25 m, 5 % of the depth), or the piece disagrees with its neighbours along the track; or the photon is far from its piece's median |
+| `f_segment` | `SEG_CHECK='outliers'` (default): more than max(0.5 m, 10 % of the depth) from the median of its 20 m piece of track. `'strict'` also removes whole pieces that are sparse, spread out or disagree with their neighbours: much cleaner, but in southern Belize it halved the photons and removed most of those deeper than 10 m, and Bathymetrix-AI did worse |
 | `f_xtrack` | disagrees with ≥ `XT_MIN_PASSES` other **training** passes nearby (information only on validation data) |
 
 **Training and validation squares** (`SPLIT='blocks'`, default). The area is divided into 2 km squares

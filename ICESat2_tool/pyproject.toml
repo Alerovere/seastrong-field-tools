@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "icesat2_tool"
-version = "0.2.0"
+version = "0.2.1"
 description = "ICESat-2 ATL24 bathymetry with transparent quality control and locked training / validation tracks, and ATL08 ground / canopy heights (SlideRule)"
 readme = "README.md"
 requires-python = ">=3.10"

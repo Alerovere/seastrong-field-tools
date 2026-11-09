@@ -6,7 +6,9 @@ import icesat2_tool as it
 import geopandas as gpd, numpy as np
 
 SITE = dict(NAME='Test_site', AOI_FILE=M.AOI_FILE, OUTPUT_DIR=M.ROOT)
-ATL24 = dict(T1='2026-10-31', SHORELINE_FILE=M.SHORE_FILE, XT_MIN_PASSES=2, SEG_LEN=60.0)   # synthetic tracks are sparse (~1.5 photons per 20 m)
+ATL24 = dict(T1='2026-10-31', SHORELINE_FILE=M.SHORE_FILE, XT_MIN_PASSES=2, SEG_LEN=60.0, SEG_CHECK='strict')   # synthetic tracks are sparse (~1.5 photons per 20 m)
+
+ctx_strict_kept = [0]
 
 def test_pipeline():
     ctx = it.setup(SITE)
@@ -20,6 +22,7 @@ def test_pipeline():
     assert len(tr) and len(va) and not set(tr.seg_id) & set(va.seg_id)
     assert tr.qc_ok.all() and (tr.ortho_h < 0).all()
     assert set(va.rgt) & set(tr.rgt), 'block split: tracks should cross both sets'
+    ctx_strict_kept[0] = int(a.qc_ok.sum())
     lock = json.load(open(ctx.path('Test_site_ICESat2_holdout_blocks_lock.json')))
     assert lock['method'] == 'blocks' and 0.04 < lock['share'] < 0.3
     # validation squares are where the lock says, and training segments stay BLOCK_GAP away from them
@@ -30,7 +33,7 @@ def test_pipeline():
     seg_xy = seg_xy[seg_xy.set.isin(['train', 'valid'])]
     assert (block_sets(seg_xy.ex.values, seg_xy.ey.values, lock) == seg_xy.set.values).mean() > 0.99
     assert len(ts) and len(vs) and (ts.n_photons >= 3).all() and (ts.depth_mad <= np.maximum(0.3, 0.1 * ts.depth)).all()
-    assert a.f_segment.sum() > 0 and (a.confidence[a.qc_ok] >= 0.8).all()
+    assert a.f_segment.sum() > 0 and (a.confidence[a.qc_ok] >= 0.6).all()
     it.atl08.run(ctx, dict(T1='2026-10-31', MANGROVE_FILE=M.MANG_FILE))
     v = ctx.data['atl08']; assert 0 < len(v) < 300 * 9
     # second run: cached years, lock re-used and unchanged
@@ -44,6 +47,7 @@ def test_without_shoreline():
     it.atl24.run(ctx, dict(T1='2026-10-31', SEG_LEN=60.0))
     a = ctx.data['atl24']
     assert not a.f_land.any() and not a.f_shore.any() and not a.f_missing.all()
+    assert a.f_segment.any() and a.qc_ok.sum() > 1.2 * ctx_strict_kept[0], 'outliers mode should keep far more than strict'
 
 def test_track_split():
     ctx = it.setup(dict(SITE, NAME='Tracks'))
