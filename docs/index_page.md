@@ -62,7 +62,7 @@ The documentation has four parts:
 
 | Page | Description | Relevant WP tasks |
 |------|-------------|-------------------|
-| [Wave attenuation](wave_attenuation.md) | Pressure sensors: where to place them, how to fix them, download schedule | T1.2, T4.5 |
+| [Wave attenuation](wave_attenuation.md) | Pressure sensors: video tutorials (set-up, programming, batteries), where to place them, how to fix them, download schedule | T1.2, T4.5 |
 | [Pressure sensor calibration](pressure_sensor_calibration.md) | Calibration, barometric reference and checks of the pressure sensors | T1.2, T4.5 |
 
 **Field resources:** [Field data portal](field_portal.md) for submission and record editing; [naming rules and field preparation](field_resources.md).

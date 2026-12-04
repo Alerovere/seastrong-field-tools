@@ -37,6 +37,36 @@ The sensors of a transect are always **the same model**. The PT2X records deeper
 
 ---
 
+## Setting up the sensors: video tutorials
+
+Before the field trip, watch the video for the sensor model you will use. Each video shows how to **set up** the sensor, how to **program** it (clock, sampling, start of logging) and how to **change the batteries**.
+
+### Seametrics PT2X
+
+```{raw} html
+<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; margin-bottom: 1em;">
+  <iframe src="https://www.youtube.com/embed/2EYfpc4pTOo" title="How to set up PT-2X sensors"
+          style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+          allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+</div>
+```
+
+If the video does not show, [watch it on YouTube](https://youtu.be/2EYfpc4pTOo).
+
+### Driesen + Kern P-Log
+
+```{raw} html
+<div style="position: relative; padding-bottom: 56.25%; height: 0; overflow: hidden; margin-bottom: 1em;">
+  <iframe src="https://www.youtube.com/embed/SzM-ZKwNiAE" title="How to set up P-LOG sensors from Driesen + Kern"
+          style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: 0;"
+          allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+</div>
+```
+
+If the video does not show, [watch it on YouTube](https://youtu.be/SzM-ZKwNiAE).
+
+---
+
 ## Where to place the sensors
 
 - **Transect sensors:** sensor 1 at the **0 m** mark (seaward) and sensor 2 at the **30 m** mark (landward) of the transect tape, on the outer reef, seagrass and mangrove transects. On the outer reef, choose an **almost planar** stretch of reef where possible (not a steep slope or the face of the crest), so that the change in wave height comes from the reef roughness and not from shoaling.
@@ -71,10 +101,10 @@ In all cases:
 
 | Step | What to do |
 | --- | --- |
-| Before the trip | Set the clocks of all sensors to **UTC**, set continuous logging at 4 Hz, and do the checks on the [calibration page](pressure_sensor_calibration.md) |
+| Before the trip | Set the clocks of all sensors to **UTC**, set continuous logging at 4 Hz (see the [video tutorials](#setting-up-the-sensors-video-tutorials)), and do the checks on the [calibration page](pressure_sensor_calibration.md) |
 | Barometric reference | Start the barometric logger in air at the base, before the first deployment, and leave it running for the whole field trip |
 | Deploy | Start logging, fix the sensors, note the time and the depth at each sensor |
-| Download | **PT2X after 2 days, Driesen + Kern after 4 days**: retrieve, download the data, check the record, recharge or change batteries if needed |
+| Download | **PT2X after 2 days, Driesen + Kern after 4 days**: retrieve, download the data, check the record, change the batteries if needed (see the [video tutorials](#setting-up-the-sensors-video-tutorials)) |
 | Redeploy | On the same transect (to sample another weather window) or on the next one |
 
 Each corridor should get **2–3 deployments** during the field trip, so that different wave conditions are recorded. With 10 sensors, one corridor (7 sensors) can be instrumented at a time, with 3 spares.
